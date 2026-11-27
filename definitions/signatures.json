@@ -1,0 +1,84 @@
+{
+  "version": "2026.11.27.1",
+  "comment": "AegisGuard shared threat definitions. Used by Windows and Android. Add SHA-256 hashes, byte patterns and rules here, commit, and both apps pick them up with 'Update definitions'.",
+  "sha256": {
+    "275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f": "EICAR-Test-File"
+  },
+  "patterns": [
+    {
+      "name": "EICAR-Test-File",
+      "hex": "58354f2150254041505b345c505a58353428505e2937434329377d2445494341522d5354414e444152442d414e544956495255532d544553542d46494c452124482b482a"
+    }
+  ],
+  "rules": [
+    {
+      "name": "Script.Downloader.PowerShellCradle",
+      "severity": "malicious",
+      "targets": [".ps1", ".psm1", ".bat", ".cmd", ".vbs", ".js", ".hta", ".lnk", ".txt"],
+      "any": ["downloadstring(", "downloadfile(", "invoke-webrequest", "iwr ", "start-bitstransfer", "net.webclient"],
+      "all": ["iex", "http"],
+      "min_any": 1
+    },
+    {
+      "name": "Script.Obfuscated.EncodedPowerShell",
+      "severity": "suspicious",
+      "targets": [".ps1", ".bat", ".cmd", ".vbs", ".js", ".hta", ".lnk"],
+      "any": ["-encodedcommand", " -enc ", "frombase64string", "-windowstyle hidden", "-w hidden", "-nop "],
+      "min_any": 2
+    },
+    {
+      "name": "Script.Dropper.VBS",
+      "severity": "malicious",
+      "targets": [".vbs", ".vbe", ".wsf", ".js", ".jse", ".hta"],
+      "any": ["msxml2.xmlhttp", "winhttp.winhttprequest", "adodb.stream"],
+      "all": ["wscript.shell", "http"],
+      "min_any": 1
+    },
+    {
+      "name": "HackTool.CredentialDumper.Mimikatz",
+      "severity": "malicious",
+      "targets": ["*"],
+      "any": ["sekurlsa::logonpasswords", "sekurlsa::wdigest", "lsadump::sam", "gentilkiwi", "mimikatz"],
+      "min_any": 2
+    },
+    {
+      "name": "Ransom.Note.Generic",
+      "severity": "suspicious",
+      "targets": [".txt", ".html", ".hta", ".htm"],
+      "any": ["your files have been encrypted", "your files are encrypted", "decrypt your files", "bitcoin", "private key", "tor browser", ".onion"],
+      "min_any": 3
+    },
+    {
+      "name": "Ransom.Behavior.ShadowCopyDelete",
+      "severity": "malicious",
+      "targets": ["*"],
+      "any": ["vssadmin delete shadows", "vssadmin.exe delete shadows", "wmic shadowcopy delete", "bcdedit /set {default} recoveryenabled no", "wbadmin delete catalog"],
+      "min_any": 1
+    },
+    {
+      "name": "Trojan.Autorun.Inf",
+      "severity": "suspicious",
+      "targets": [".inf"],
+      "any": ["open=", "shellexecute=", "shell\\open\\command="],
+      "all": ["[autorun]"],
+      "min_any": 1
+    },
+    {
+      "name": "Exploit.Office.MacroAutoExec",
+      "severity": "suspicious",
+      "targets": [".doc", ".xls", ".docm", ".xlsm", ".pptm", ".dotm"],
+      "any": ["autoopen", "document_open", "workbook_open", "auto_open"],
+      "all": ["shell"],
+      "min_any": 1
+    },
+    {
+      "name": "Android.Script.Dropper",
+      "severity": "suspicious",
+      "targets": [".sh"],
+      "any": ["pm install", "chmod 777", "su -c", "busybox wget", "curl -o"],
+      "min_any": 2
+    }
+  ],
+  "android_packages": {},
+  "android_cert_sha256": {}
+}
