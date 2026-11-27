@@ -16,8 +16,8 @@ jobs:
       PFX: ${{ secrets.WINDOWS_PFX_BASE64 }}
       PFX_PASSWORD: ${{ secrets.WINDOWS_PFX_PASSWORD }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
       - name: Install PyInstaller
@@ -39,7 +39,7 @@ jobs:
       - name: Build installer (Inno Setup)
         working-directory: windows
         run: '& "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" installer.iss'
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: AegisGuard-Windows
           path: |
@@ -53,7 +53,7 @@ jobs:
       KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
