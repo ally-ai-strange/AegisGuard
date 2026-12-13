@@ -22,7 +22,7 @@ from . import paths, hashdb
 DEFAULT_SOURCES = paths.DEFAULT_SOURCES
 
 
-def _fetch(url: str, settings=None, timeout=60) -> bytes:
+def _fetch(url: str, settings=None, timeout=30) -> bytes:
     headers = {"User-Agent": "AegisGuard/2.0"}
     host = urllib.parse.urlparse(url).hostname or ""
     if settings and host.endswith("abuse.ch") and settings.get("abuse_ch_key"):

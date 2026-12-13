@@ -95,7 +95,7 @@ SETTINGS_DEFAULTS = {
     "watchdog": True,
     "auto_update_hours": 6,
     "last_update": 0,
-    "sources_version": 4,
+    "sources_version": 5,
 }
 
 
@@ -111,7 +111,10 @@ def load_settings() -> dict:
         s.update(stored)
         if stored.get("sources_version", 1) < 4:   # migrate older source lists
             s["update_urls"] = DEFAULT_SOURCES[:]
-            s["sources_version"] = 4
+        if stored.get("sources_version", 1) < 5:
+            if s.get("backup_cap_gb", 5) == 5:
+                s["backup_cap_gb"] = 20               # old default was too small
+            s["sources_version"] = 5
     except Exception:
         pass
     return s

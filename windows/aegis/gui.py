@@ -389,10 +389,14 @@ class App(ExtraPages, tk.Tk):
         self.log("Checking for definition updates…")
 
         def work():
-            n = updater.update(self.settings.get("update_urls", []), log=lambda m: self.events.put(("log", m)),
-                               settings=self.settings, defs=self.defs)
-            self.settings["last_update"] = time.time(); paths.save_settings(self.settings)
-            self.events.put(("reload", n))
+            try:
+                n = updater.update(self.settings.get("update_urls", []), log=lambda m: self.events.put(("log", m)),
+                                   settings=self.settings, defs=self.defs)
+                self.settings["last_update"] = time.time(); paths.save_settings(self.settings)
+                self.events.put(("log", f"Update finished: {n} source(s) updated"))
+            except Exception as e:
+                self.events.put(("log", f"Update error: {e}"))
+            self.events.put(("reload", 0))
         threading.Thread(target=work, daemon=True).start()
 
     def import_defs(self):
@@ -591,46 +595,52 @@ class App(ExtraPages, tk.Tk):
         try:
             while True:
                 kind, data = self.events.get_nowait()
-                if kind == "progress":
-                    label, p, s = data
-                    self.v_scan.set(f"{label}: {s.files:,} files scanned, {s.threats} threats — {p[-90:]}")
-                elif kind == "detect":
-                    self._add_result(data)
-                    self.log(f"Detected {data.verdict}: {data.threat} in {data.path}")
-                elif kind == "done":
-                    label, s = data
-                    self.scanning = False
-                    self.progress.stop()
-                    for b in self.scan_buttons: b.configure(state="normal")
-                    self.stop_btn.configure(state="disabled")
-                    dur = int(s.finished - s.started)
-                    msg = f"{label} finished in {dur}s: {s.files:,} files, {s.threats} threats, {s.skipped} skipped (locked/unreadable)."
-                    self.v_scan.set(msg); self.log(msg)
-                    self.last_scan = time.strftime("%b %d, %H:%M") + (f" · {s.threats} threats" if s.threats else " · clean")
-                    self._refresh_dashboard()
-                    if s.threats:
-                        messagebox.showwarning(APP, f"{s.threats} threat(s) found. Review them on the Scan page.")
-                elif kind == "rt_detect":
-                    self.on_realtime_detect(data)
-                elif kind == "log":
-                    self.log(data)
-                elif kind in ("pg_blocked", "pg_warn"):
-                    self.on_pg_event(kind[3:], data)
-                elif kind == "ransom":
-                    self.on_ransom(data)
-                elif kind == "info":
-                    messagebox.showinfo(APP, data)
-                elif kind == "tool":
-                    self.tool_print(data)
-                elif kind == "reload":
-                    self.reload_defs()
-                    if self.monitor:  # restart so real-time uses new definitions
-                        self.toggle_realtime(False); self.toggle_realtime(True)
-                    if self.settings.get("web_shield", True):
-                        threading.Thread(target=self._apply_web, daemon=True).start()
+                try:
+                    self._handle_event(kind, data)
+                except Exception as e:   # never let one bad event stop the UI from updating
+                    self.log(f"Internal error handling {kind}: {e}")
         except queue.Empty:
             pass
         self.after(200, self._pump)
+
+    def _handle_event(self, kind, data):
+        if kind == "progress":
+            label, p, s = data
+            self.v_scan.set(f"{label}: {s.files:,} files scanned, {s.threats} threats — {p[-90:]}")
+        elif kind == "detect":
+            self._add_result(data)
+            self.log(f"Detected {data.verdict}: {data.threat} in {data.path}")
+        elif kind == "done":
+            label, s = data
+            self.scanning = False
+            self.progress.stop()
+            for b in self.scan_buttons: b.configure(state="normal")
+            self.stop_btn.configure(state="disabled")
+            dur = int(s.finished - s.started)
+            msg = f"{label} finished in {dur}s: {s.files:,} files, {s.threats} threats, {s.skipped} skipped (locked/unreadable)."
+            self.v_scan.set(msg); self.log(msg)
+            self.last_scan = time.strftime("%b %d, %H:%M") + (f" · {s.threats} threats" if s.threats else " · clean")
+            self._refresh_dashboard()
+            if s.threats:
+                messagebox.showwarning(APP, f"{s.threats} threat(s) found. Review them on the Scan page.")
+        elif kind == "rt_detect":
+            self.on_realtime_detect(data)
+        elif kind == "log":
+            self.log(data)
+        elif kind in ("pg_blocked", "pg_warn"):
+            self.on_pg_event(kind[3:], data)
+        elif kind == "ransom":
+            self.on_ransom(data)
+        elif kind == "info":
+            messagebox.showinfo(APP, data)
+        elif kind == "tool":
+            self.tool_print(data)
+        elif kind == "reload":
+            self.reload_defs()
+            if self.monitor:  # restart so real-time uses new definitions
+                self.toggle_realtime(False); self.toggle_realtime(True)
+            if self.settings.get("web_shield", True):
+                threading.Thread(target=self._apply_web, daemon=True).start()
 
     def _scheduler(self):
         t = self.settings.get("scheduled_scan_time", "")

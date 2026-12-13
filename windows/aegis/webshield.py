@@ -18,7 +18,8 @@ MALICIOUS, SUSPICIOUS = "malicious", "suspicious"
 CATEGORIES = ("malware", "phishing", "adult")
 NO_WINDOW = 0x08000000 if os.name == "nt" else 0
 BEGIN, END = "# >>> AegisGuard Web Shield (do not edit)", "# <<< AegisGuard Web Shield"
-MAX_HOSTS_ENTRIES = 150_000  # very large hosts files slow down the Windows DNS client
+MAX_HOSTS_ENTRIES = 20_000   # larger hosts files make the Windows DNS Client service freeze
+HOSTS_CATEGORIES = ("malware",)  # big lists (phishing, adult) are enforced by Protected DNS instead
 
 DNS_PROFILES = {
     "security": ("Cloudflare Security (malware + phishing)", "1.1.1.2", "1.0.0.2", "https://security.cloudflare-dns.com/dns-query"),
@@ -189,7 +190,8 @@ def apply_hosts(categories, log=print) -> int:
     """Writes enabled categories into the hosts file. Needs administrator rights."""
     doms = set(load("custom"))
     for c in categories:
-        doms |= load(c)
+        if c in HOSTS_CATEGORIES:
+            doms |= load(c)
     doms = sorted(doms)[:MAX_HOSTS_ENTRIES]
     with open(hosts_path(), "r", encoding="utf-8", errors="ignore") as fh:
         text = _strip_section(fh.read())

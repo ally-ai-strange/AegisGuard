@@ -26,6 +26,7 @@ class ExtraPages:
             self.toggle_ransomware(True)
         if self.settings.get("web_shield", True) and system_admin():
             threading.Thread(target=self._apply_web, daemon=True).start()
+        self._refresh_dashboard()
 
     def stop_modules(self):
         if getattr(self, "pguard", None):
@@ -126,7 +127,7 @@ class ExtraPages:
             ("process_guard", "Process Guard", "Freezes unknown programs as they start, scans them, kills malware"),
             ("ransomware_shield", "Ransomware Shield", "Bait files + mass-encryption detection, automatic freeze, file rollback"),
             ("backup_vault", "Backup vault", "Keeps versions of your documents so they can be restored after an attack"),
-            ("web_shield", "Web Shield", "Blocks malware & phishing sites in every browser (hosts blocklist)"),
+            ("web_shield", "Web Shield", "Blocks malware sites in every browser; turn on Protected DNS below to also block phishing/adult"),
             ("email_protection", "Email protection", "Scans email files, Outlook attachment cache and Thunderbird mailboxes"),
             ("cloud_lookup", "Cloud reputation (VirusTotal)", "Checks unknown programs against 70+ antivirus engines"),
             ("deep_scan", "Deep scan", "Looks inside archives, Office macros, encoded scripts and program imports"),
@@ -161,7 +162,7 @@ class ExtraPages:
     def _refresh_protection(self):
         c = webshield.counts()
         used = ransomware.vault_usage() / 1024 ** 2
-        self.v_prot.set(f"Blocklists: malware {c['malware']:,} · phishing {c['phishing']:,} · adult {c['adult']:,}  |  "
+        self.v_prot.set(f"Hosts blocklist: malware {c['malware']:,}  ·  phishing & adult via Protected DNS + link checks  |  "
                         f"Backup vault: {used:,.0f} MB  |  Admin rights: {'yes' if system_admin() else 'NO - some shields limited'}")
 
     def require_pin(self):
@@ -200,6 +201,12 @@ class ExtraPages:
         self.settings["web_categories"] = [c for c, v in self.cat_vars.items() if v.get()]
         paths.save_settings(self.settings)
         threading.Thread(target=self._apply_web, daemon=True).start()
+        want = "family" if "adult" in self.settings["web_categories"] else "security" if "phishing" in self.settings["web_categories"] else None
+        if want and self.settings.get("protected_dns") not in (want, "family") and messagebox.askyesno(
+                APP, f"Phishing{' and adult' if want == 'family' else ''} sites are blocked through Protected DNS "
+                     f"({webshield.DNS_PROFILES[want][0]}).\n\nTurn it on now?"):
+            self.dns_var.set(f"{want}: {webshield.DNS_PROFILES[want][0]}")
+            self.set_dns()
 
     def set_dns(self):
         sel = self.dns_var.get().split(":")[0]
