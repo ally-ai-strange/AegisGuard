@@ -13,7 +13,15 @@ object Blocklists {
 
     fun save(ctx: Context, cat: String, text: String): Int {
         val out = HashSet<String>()
+        val urlHost = Regex("https?://([a-zA-Z0-9.-]+)")
         text.lineSequence().forEach { raw ->
+            if ("http://" in raw || "https://" in raw) {           // CSV / URL lists (URLhaus exports)
+                urlHost.findAll(raw).forEach { m ->
+                    val h = m.groupValues[1].lowercase().trim('.')
+                    if ('.' in h && !ipRe.matches(h)) out += h
+                }
+                return@forEach
+            }
             val line = raw.substringBefore('#').trim().lowercase()
             if (line.isEmpty()) return@forEach
             val parts = line.split(Regex("\\s+"))

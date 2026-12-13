@@ -58,13 +58,12 @@ def log_file() -> str:
 
 
 DEFAULT_SOURCES = [
-    "defs:https://raw.githubusercontent.com/YOUR_GITHUB_USER/AegisGuard/main/definitions/signatures.json",
-    "hashes:https://bazaar.abuse.ch/export/txt/sha256/recent/",
-    "hashes:https://bazaar.abuse.ch/export/txt/sha256/full/",
-    "domains-malware:https://urlhaus.abuse.ch/downloads/hostfile/",
+    "defs:https://raw.githubusercontent.com/ally-ai-strange/AegisGuard/main/definitions/signatures.json",
+    # abuse.ch now requires a free Auth-Key (auth.abuse.ch) - {ABUSE_KEY} is replaced with the key from Settings
+    "hashes:https://mb-api.abuse.ch/v2/files/exports/{ABUSE_KEY}/recent.csv",
+    "domains-malware:https://urlhaus-api.abuse.ch/v2/files/exports/{ABUSE_KEY}/recent.csv",
     "domains-phishing:https://phishing.army/download/phishing_army_blocklist.txt",
     "domains-adult:https://raw.githubusercontent.com/StevenBlack/hosts/master/alternates/porn-only/hosts",
-    "clamav:https://database.clamav.net/daily.cvd",
 ]
 
 SETTINGS_DEFAULTS = {
@@ -82,7 +81,7 @@ SETTINGS_DEFAULTS = {
     "ransomware_shield": True,
     "ransomware_folders": [],
     "backup_vault": True,
-    "backup_cap_gb": 5,
+    "backup_cap_gb": 20,
     "web_shield": True,
     "web_categories": ["malware", "phishing"],
     "protected_dns": "",          # "", "security", "family", "quad9"
@@ -96,7 +95,7 @@ SETTINGS_DEFAULTS = {
     "watchdog": True,
     "auto_update_hours": 6,
     "last_update": 0,
-    "sources_version": 2,
+    "sources_version": 4,
 }
 
 
@@ -110,9 +109,9 @@ def load_settings() -> dict:
         with open(settings_file(), "r", encoding="utf-8") as fh:
             stored = json.load(fh)
         s.update(stored)
-        if stored.get("sources_version", 1) < 2:   # migrate v1 source list
+        if stored.get("sources_version", 1) < 4:   # migrate older source lists
             s["update_urls"] = DEFAULT_SOURCES[:]
-            s["sources_version"] = 2
+            s["sources_version"] = 4
     except Exception:
         pass
     return s

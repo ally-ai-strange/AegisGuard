@@ -25,7 +25,7 @@ jobs:
       - name: Build EXEs
         working-directory: windows
         run: |
-          pyinstaller --noconfirm --onefile --windowed --name AegisGuard --icon assets/aegis.ico --add-data "../definitions/signatures.json;definitions" aegis_main.py
+          pyinstaller --noconfirm --onefile --windowed --name AegisGuard --icon assets/aegis.ico --add-data "../definitions/signatures.json;definitions" --uac-admin aegis_main.py
           pyinstaller --noconfirm --onefile --console --name aegis-cli --icon assets/aegis.ico --add-data "../definitions/signatures.json;definitions" aegis_main.py
       - name: Code-sign EXEs (only if a certificate is configured)
         if: ${{ env.PFX != '' }}

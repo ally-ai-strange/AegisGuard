@@ -76,6 +76,10 @@ class Definitions:
                 except Exception:
                     pass
             for r in data.get("rules", []):
+                r = dict(r)
+                for k in ("any", "all", "also_any", "with_any"):
+                    if k in r:
+                        r[k] = [_dec(x) for x in r[k]]
                 rules[r["name"]] = r
         # Plain hash lists downloaded by the updater (one sha256 per line)
         for txt in paths.hash_list_files():
@@ -99,6 +103,16 @@ class Definitions:
     @property
     def count(self) -> int:
         return len(self.sha256) + len(self.patterns) + len(self.rules) + self.hashdb.count
+
+
+def _dec(x: str) -> str:
+    """Rule keywords may be hex-encoded as 'h:<hex>' so the definitions file carries no plaintext attack strings."""
+    if x.startswith("h:"):
+        try:
+            return bytes.fromhex(x[2:]).decode("utf-8")
+        except ValueError:
+            return x
+    return x
 
 
 def shannon_entropy(data: bytes) -> float:
@@ -140,6 +154,7 @@ class Scanner:
         self.cancel = threading.Event()
         self.exclusions = [os.path.normcase(os.path.abspath(p)) for p in self.settings.get("exclusions", [])]
         self.exclusions.append(os.path.normcase(paths.data_dir()))
+        self.exclusions.append(os.path.normcase(os.path.abspath(paths.app_dir())))   # AegisGuard itself
         self.deep = self.settings.get("deep_scan", True)
 
     # ---------- file level ----------
@@ -186,16 +201,24 @@ class Scanner:
                 return name, "signature-db"
         return None
 
-    def _rules(self, text_lower: str, ext: str):
+    def _rules(self, text_lower: str, ext: str, path: str = None):
         best = None
         for rule in self.defs.rules:
             targets = rule.get("targets", ["*"])
             if "*" not in targets and ext not in targets:
                 continue
+            if rule.get("root_only") and not (path and is_drive_root_file(path)):
+                continue
             if not all(s in text_lower for s in rule.get("all", [])):
                 continue
             hits = [s for s in rule.get("any", []) if s in text_lower]
-            if len(hits) >= int(rule.get("min_any", 1)):
+            ok = len(hits) >= int(rule.get("min_any", 1))
+            for key in ("also_any", "with_any"):
+                if ok and rule.get(key):
+                    extra = [s for s in rule[key] if s in text_lower]
+                    ok = len(extra) >= int(rule.get(key + "_min", 1))
+                    hits += extra
+            if ok:
                 sev = rule.get("severity", SUSPICIOUS)
                 r = (sev, rule["name"], 100 if sev == MALICIOUS else 60, hits[:5])
                 if sev == MALICIOUS:
@@ -220,10 +243,16 @@ class Scanner:
             if pat in head:
                 return D(MALICIOUS, pname, "pattern", 100)
 
+        # Files that belong to Windows itself, or carry a valid Microsoft/vendor signature, only get
+        # hash-signature checks: behavioural rules and heuristics produce false positives on them.
+        trusted = real_file and depth == 0 and (in_windows_dir(path) or signed_script(path, ext, head))
+        if trusted:
+            return None
+
         # 3. Content rules
         lowered = head.decode("latin-1").lower()
         best = None
-        r = self._rules(lowered, ext)
+        r = self._rules(lowered, ext, path if real_file else None)
         if r:
             if r[0] == MALICIOUS:
                 return D(r[0], r[1], "rule", r[2], r[3])
@@ -244,9 +273,11 @@ class Scanner:
             if score and real_file and head[:2] == b"MZ" and winapi.is_signed_trusted(path):
                 score //= 4
                 reasons.append("validly signed (score reduced)")
+            if ext in (".dll", ".sys", ".ocx", ".cpl"):
+                score = int(score * 0.6)   # libraries legitimately import powerful APIs
             if score >= 80:
                 return D(MALICIOUS, "Heur.Malware.Generic", "heuristic", score, reasons)
-            if score >= 45 and best is None:
+            if score >= 55 and best is None:
                 return D(SUSPICIOUS, "Heur.Suspicious.Generic", "heuristic", score, reasons)
         return best
 
@@ -272,6 +303,8 @@ class Scanner:
                                            [f"password-protected archive hides {mname} (common malware delivery trick)"]))
                     continue
                 if mname.lower().endswith("vbaproject.bin"):
+                    if path and in_office_dir(path):
+                        continue  # Microsoft's own add-ins (Solver, Euro Tool, ...)
                     m = deep.analyze_macros(deep.extract_vba(data))
                     if m and consider(Detection(path or name, m[0], m[1], "macro", m[2], "", m[3])):
                         return best
@@ -290,7 +323,7 @@ class Scanner:
                         return best
 
         # Legacy Office (OLE) macros
-        if head[:8] == b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1":
+        if head[:8] == b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1" and not (path and in_office_dir(path)):
             m = deep.analyze_macros(deep.extract_vba(head))
             if m and consider(Detection(path or name, m[0], m[1], "macro", m[2], "", m[3])):
                 return best
@@ -301,7 +334,8 @@ class Scanner:
             for payload in deep.decode_powershell(text):
                 r = self._rules(payload.lower(), ".ps1")
                 if r:
-                    v = MALICIOUS if r[0] == MALICIOUS else SUSPICIOUS
+                    # download-and-run hidden inside base64 is malicious even without other stealth flags
+                    v = MALICIOUS if r[0] == MALICIOUS or r[1].startswith("Script.Downloader") else SUSPICIOUS
                     if consider(Detection(path or name, v, "Decoded." + r[1], "deobfuscation", r[2], "",
                                           ["hidden in base64-encoded PowerShell"] + r[3])):
                         return best
@@ -424,6 +458,42 @@ class Scanner:
         if on_progress:
             on_progress("", stats)
         return stats
+
+
+_WINDIR = os.path.normcase(os.environ.get("WINDIR", r"C:\Windows"))
+_TRUSTED_WIN = [os.path.join(_WINDIR, d) for d in ("system32", "syswow64", "winsxs", "systemapps", "servicing",
+                                                  "microsoft.net", "assembly", "immersivecontrolpanel", "bitlockerdiscoveryvolumecontents")]
+_OFFICE = [os.path.normcase(os.path.join(os.environ.get(v, ""), "Microsoft Office"))
+           for v in ("ProgramFiles", "ProgramFiles(x86)") if os.environ.get(v)]
+
+
+def in_windows_dir(path):
+    p = os.path.normcase(path or "")
+    return os.name == "nt" and any(p.startswith(d + os.sep) for d in _TRUSTED_WIN)
+
+
+def in_office_dir(path):
+    p = os.path.normcase(path or "")
+    return any(p.startswith(d + os.sep) for d in _OFFICE)
+
+
+def is_drive_root_file(path):
+    d = os.path.dirname(os.path.abspath(path))
+    return os.path.dirname(d) == d   # e.g. E:\autorun.inf
+
+
+SIG_MARKERS = (b"# sig # begin signature block", b"'' sig '' begin signature block", b"// sig // begin signature block",
+               b"rem sig # begin signature block")
+
+
+def signed_script(path, ext, head):
+    """Scripts with an embedded Authenticode block that validates (e.g. Microsoft's OSPP.VBS)."""
+    if ext not in SCRIPT_EXT and ext not in (".js",):
+        return False
+    tail = head[-200000:].lower()
+    if not any(m in tail for m in SIG_MARKERS):
+        return False
+    return bool(winapi.is_signed_trusted(path))
 
 
 def quick_scan_targets() -> list[str]:

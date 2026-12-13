@@ -280,7 +280,7 @@ class RansomwareShield:
             pass
 
     def baseline_backup(self):
-        cap = int(self.settings.get("backup_cap_gb", 5)) * 1024 ** 3
+        cap = int(self.settings.get("backup_cap_gb", 20)) * 1024 ** 3
         used = vault_usage()
         for folder in self.folders:
             for dp, _, fns in os.walk(folder):
@@ -295,7 +295,7 @@ class RansomwareShield:
                     except OSError:
                         continue
                     if used + sz > cap:
-                        self.log("Backup vault is full (raise the limit in Settings)")
+                        self.log(f"Backup vault reached its {cap // 1024 ** 3} GB limit - raise it in Settings → General")
                         return
                     self.backup(p)
                     used += sz

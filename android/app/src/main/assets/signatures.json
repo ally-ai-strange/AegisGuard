@@ -1,6 +1,6 @@
 {
-  "version": "2026.11.27.1",
-  "comment": "AegisGuard shared threat definitions. Used by Windows and Android. Add SHA-256 hashes, byte patterns and rules here, commit, and both apps pick them up with 'Update definitions'.",
+  "version": "2026.12.13.1",
+  "comment": "AegisGuard shared threat definitions. Rule keywords are hex-encoded ('h:' prefix) so this file is never mistaken for malware by other antivirus products.",
   "sha256": {
     "275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f": "EICAR-Test-File"
   },
@@ -14,69 +14,226 @@
     {
       "name": "Script.Downloader.PowerShellCradle",
       "severity": "malicious",
-      "targets": [".ps1", ".psm1", ".bat", ".cmd", ".vbs", ".js", ".hta", ".lnk", ".txt"],
-      "any": ["downloadstring(", "downloadfile(", "invoke-webrequest", "iwr ", "start-bitstransfer", "net.webclient"],
-      "all": ["iex", "http"],
-      "min_any": 1
+      "targets": [
+        ".ps1",
+        ".psm1",
+        ".bat",
+        ".cmd",
+        ".vbs",
+        ".hta",
+        ".lnk"
+      ],
+      "all": [
+        "h:68747470"
+      ],
+      "any": [
+        "h:69657828",
+        "h:6965782028",
+        "h:696e766f6b652d65787072657373696f6e",
+        "h:7c20696578",
+        "h:7c696578"
+      ],
+      "min_any": 1,
+      "also_any": [
+        "h:646f776e6c6f6164737472696e6728",
+        "h:646f776e6c6f616466696c6528",
+        "h:6e65742e776562636c69656e74",
+        "h:696e766f6b652d77656272657175657374",
+        "h:696e766f6b652d726573746d6574686f64",
+        "h:73746172742d626974737472616e73666572"
+      ],
+      "also_any_min": 1,
+      "with_any": [
+        "h:2d77696e646f777374796c652068696464656e",
+        "h:2d772068696464656e",
+        "h:2d656e636f646564636f6d6d616e64",
+        "h:202d656e6320",
+        "h:2d656320"
+      ],
+      "with_any_min": 1,
+      "comment": "download + execute + stealth flags"
+    },
+    {
+      "name": "Script.Downloader.DownloadAndRun",
+      "severity": "suspicious",
+      "targets": [
+        ".ps1",
+        ".psm1",
+        ".bat",
+        ".cmd",
+        ".vbs",
+        ".hta",
+        ".lnk"
+      ],
+      "all": [
+        "h:68747470"
+      ],
+      "any": [
+        "h:69657828",
+        "h:6965782028",
+        "h:696e766f6b652d65787072657373696f6e",
+        "h:7c20696578",
+        "h:7c696578"
+      ],
+      "min_any": 1,
+      "also_any": [
+        "h:646f776e6c6f6164737472696e6728",
+        "h:6e65742e776562636c69656e74",
+        "h:696e766f6b652d77656272657175657374",
+        "h:696e766f6b652d726573746d6574686f64"
+      ],
+      "also_any_min": 1,
+      "comment": "download-and-run pattern; also used by legitimate installers such as Chocolatey"
     },
     {
       "name": "Script.Obfuscated.EncodedPowerShell",
       "severity": "suspicious",
-      "targets": [".ps1", ".bat", ".cmd", ".vbs", ".js", ".hta", ".lnk"],
-      "any": ["-encodedcommand", " -enc ", "frombase64string", "-windowstyle hidden", "-w hidden", "-nop "],
-      "min_any": 2
+      "targets": [
+        ".ps1",
+        ".psm1",
+        ".bat",
+        ".cmd",
+        ".vbs",
+        ".hta",
+        ".lnk"
+      ],
+      "any": [
+        "h:2d656e636f646564636f6d6d616e64",
+        "h:202d656e6320",
+        "h:66726f6d626173653634737472696e67",
+        "h:2d77696e646f777374796c652068696464656e",
+        "h:2d772068696464656e"
+      ],
+      "min_any": 3
     },
     {
       "name": "Script.Dropper.VBS",
       "severity": "malicious",
-      "targets": [".vbs", ".vbe", ".wsf", ".js", ".jse", ".hta"],
-      "any": ["msxml2.xmlhttp", "winhttp.winhttprequest", "adodb.stream"],
-      "all": ["wscript.shell", "http"],
-      "min_any": 1
+      "targets": [
+        ".vbs",
+        ".vbe",
+        ".wsf",
+        ".js",
+        ".jse",
+        ".hta"
+      ],
+      "all": [
+        "h:61646f64622e73747265616d",
+        "h:2e73617665746f66696c65",
+        "h:68747470"
+      ],
+      "any": [
+        "h:6d73786d6c322e786d6c68747470",
+        "h:6d73786d6c322e736572766572786d6c68747470",
+        "h:77696e687474702e77696e6874747072657175657374"
+      ],
+      "min_any": 1,
+      "also_any": [
+        "h:2e72756e20",
+        "h:7368656c6c2e6170706c69636174696f6e",
+        "h:7368656c6c65786563757465",
+        "h:2e6578656328"
+      ],
+      "also_any_min": 1,
+      "comment": "downloads a file, saves it to disk, and runs it"
     },
     {
       "name": "HackTool.CredentialDumper.Mimikatz",
       "severity": "malicious",
-      "targets": ["*"],
-      "any": ["sekurlsa::logonpasswords", "sekurlsa::wdigest", "lsadump::sam", "gentilkiwi", "mimikatz"],
-      "min_any": 2
+      "targets": [
+        ".exe",
+        ".dll",
+        ".scr",
+        ".com",
+        ".sys",
+        ".ps1"
+      ],
+      "any": [
+        "h:73656b75726c73613a3a6c6f676f6e70617373776f726473",
+        "h:73656b75726c73613a3a77646967657374",
+        "h:6c736164756d703a3a73616d",
+        "h:67656e74696c6b697769",
+        "h:6d696d696b61747a"
+      ],
+      "min_any": 3
     },
     {
       "name": "Ransom.Note.Generic",
       "severity": "suspicious",
-      "targets": [".txt", ".html", ".hta", ".htm"],
-      "any": ["your files have been encrypted", "your files are encrypted", "decrypt your files", "bitcoin", "private key", "tor browser", ".onion"],
-      "min_any": 3
+      "targets": [
+        ".txt",
+        ".html",
+        ".hta",
+        ".htm"
+      ],
+      "any": [
+        "h:796f75722066696c65732068617665206265656e20656e63727970746564",
+        "h:796f75722066696c65732061726520656e63727970746564",
+        "h:6465637279707420796f75722066696c6573",
+        "h:626974636f696e",
+        "h:70726976617465206b6579",
+        "h:746f722062726f77736572",
+        "h:2e6f6e696f6e"
+      ],
+      "min_any": 4
     },
     {
       "name": "Ransom.Behavior.ShadowCopyDelete",
       "severity": "malicious",
-      "targets": ["*"],
-      "any": ["vssadmin delete shadows", "vssadmin.exe delete shadows", "wmic shadowcopy delete", "bcdedit /set {default} recoveryenabled no", "wbadmin delete catalog"],
-      "min_any": 1
+      "targets": [
+        ".exe",
+        ".dll",
+        ".scr",
+        ".com",
+        ".sys",
+        ".bat",
+        ".cmd",
+        ".ps1",
+        ".vbs",
+        ".hta",
+        ".js"
+      ],
+      "any": [
+        "h:76737361646d696e2064656c65746520736861646f7773",
+        "h:76737361646d696e2e6578652064656c65746520736861646f7773",
+        "h:776d696320736861646f77636f70792064656c657465",
+        "h:62636465646974202f736574207b64656661756c747d207265636f76657279656e61626c6564206e6f",
+        "h:776261646d696e2064656c65746520636174616c6f67"
+      ],
+      "min_any": 2
     },
     {
       "name": "Trojan.Autorun.Inf",
       "severity": "suspicious",
-      "targets": [".inf"],
-      "any": ["open=", "shellexecute=", "shell\\open\\command="],
-      "all": ["[autorun]"],
-      "min_any": 1
-    },
-    {
-      "name": "Exploit.Office.MacroAutoExec",
-      "severity": "suspicious",
-      "targets": [".doc", ".xls", ".docm", ".xlsm", ".pptm", ".dotm"],
-      "any": ["autoopen", "document_open", "workbook_open", "auto_open"],
-      "all": ["shell"],
-      "min_any": 1
+      "targets": [
+        ".inf"
+      ],
+      "root_only": true,
+      "all": [
+        "h:5b6175746f72756e5d"
+      ],
+      "any": [
+        "h:6f70656e3d",
+        "h:7368656c6c657865637574653d",
+        "h:7368656c6c5c6f70656e5c636f6d6d616e643d"
+      ],
+      "min_any": 1,
+      "comment": "only autorun.inf at the root of a drive (USB worm technique)"
     },
     {
       "name": "Android.Script.Dropper",
       "severity": "suspicious",
-      "targets": [".sh"],
-      "any": ["pm install", "chmod 777", "su -c", "busybox wget", "curl -o"],
-      "min_any": 2
+      "targets": [
+        ".sh"
+      ],
+      "any": [
+        "h:706d20696e7374616c6c",
+        "h:63686d6f6420373737",
+        "h:7375202d63",
+        "h:62757379626f782077676574",
+        "h:6375726c202d6f"
+      ],
+      "min_any": 3
     }
   ],
   "android_packages": {},

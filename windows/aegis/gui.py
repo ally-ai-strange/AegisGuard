@@ -428,6 +428,10 @@ class App(ExtraPages, tk.Tk):
         ttk.Label(row, text="Auto-update every (hours, 0 = off):", style="Muted.TLabel").pack(side="left", padx=(16, 0))
         self.v_auto = tk.StringVar(value=str(self.settings.get("auto_update_hours", 6)))
         ttk.Entry(row, textvariable=self.v_auto, width=5).pack(side="left", padx=6)
+        rb = ttk.Frame(g); rb.pack(fill="x", pady=(8, 0))
+        ttk.Label(rb, text="Backup vault size limit (GB):", style="Muted.TLabel").pack(side="left")
+        self.v_cap = tk.StringVar(value=str(self.settings.get("backup_cap_gb", 20)))
+        ttk.Entry(rb, textvariable=self.v_cap, width=6).pack(side="left", padx=6)
         ttk.Label(g, text="Real-time watched folders (blank = Downloads, Desktop, Documents, Temp, Startup):", style="Muted.TLabel").pack(anchor="w", pady=(10, 2))
         self.watch_txt = tk.Text(g, height=3, bg=CARD, fg=FG, insertbackground=FG, bd=0); self.watch_txt.pack(fill="x")
         self.watch_txt.insert("1.0", "\n".join(self.settings.get("watch_folders", [])))
@@ -441,7 +445,7 @@ class App(ExtraPages, tk.Tk):
         self.keys = {}
         for key, label in (("vt_api_key", "VirusTotal API key (free at virustotal.com → API key)"),
                            ("hibp_api_key", "Have I Been Pwned API key (optional, for email breach monitoring)"),
-                           ("abuse_ch_key", "abuse.ch Auth-Key (optional, if abuse.ch feeds require it)")):
+                           ("abuse_ch_key", "abuse.ch Auth-Key (free at auth.abuse.ch - needed for MalwareBazaar and URLhaus feeds)")):
             ttk.Label(c, text=label, style="Muted.TLabel").pack(anchor="w", pady=(8, 2))
             v = tk.StringVar(value=self.settings.get(key, "")); self.keys[key] = v
             ttk.Entry(c, textvariable=v, width=72, show="•").pack(anchor="w")
@@ -494,6 +498,7 @@ class App(ExtraPages, tk.Tk):
         try:
             self.settings["auto_update_hours"] = float(self.v_auto.get() or 0)
             self.settings["vt_threshold"] = max(1, int(self.v_thr.get() or 3))
+            self.settings["backup_cap_gb"] = max(1, int(float(self.v_cap.get() or 20)))
         except ValueError:
             pass
         self.settings["watch_folders"] = [l.strip() for l in self.watch_txt.get("1.0", "end").splitlines() if l.strip()]

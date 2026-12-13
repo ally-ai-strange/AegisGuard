@@ -36,7 +36,7 @@ object Store {
     fun realtime(ctx: Context) = prefs(ctx).getBoolean("realtime", true)
     fun setRealtime(ctx: Context, on: Boolean) = prefs(ctx).edit().putBoolean("realtime", on).apply()
     fun updateUrl(ctx: Context) = prefs(ctx).getString("update_url",
-        "https://raw.githubusercontent.com/YOUR_GITHUB_USER/AegisGuard/main/definitions/signatures.json")!!
+        "https://raw.githubusercontent.com/ally-ai-strange/AegisGuard/main/definitions/signatures.json")!!
     fun setUpdateUrl(ctx: Context, url: String) = prefs(ctx).edit().putString("update_url", url).apply()
     fun lastScan(ctx: Context) = prefs(ctx).getString("last_scan", "Never")!!
     fun setLastScan(ctx: Context, s: String) = prefs(ctx).edit().putString("last_scan", s).apply()
@@ -54,14 +54,14 @@ object Store {
     fun blockedApps(ctx: Context) = set(ctx, "blocked_apps")
 
     val DEFAULT_SOURCES = listOf(
-        "defs:https://raw.githubusercontent.com/YOUR_GITHUB_USER/AegisGuard/main/definitions/signatures.json",
-        "hashes:https://bazaar.abuse.ch/export/txt/sha256/recent/",
-        "domains-malware:https://urlhaus.abuse.ch/downloads/hostfile/",
+        "defs:https://raw.githubusercontent.com/ally-ai-strange/AegisGuard/main/definitions/signatures.json",
+        "hashes:https://mb-api.abuse.ch/v2/files/exports/{ABUSE_KEY}/recent.csv",
+        "domains-malware:https://urlhaus-api.abuse.ch/v2/files/exports/{ABUSE_KEY}/recent.csv",
         "domains-phishing:https://phishing.army/download/phishing_army_blocklist.txt",
         "domains-adult:https://raw.githubusercontent.com/StevenBlack/hosts/master/alternates/porn-only/hosts"
     )
     fun sources(ctx: Context): List<String> {
-        val s = str(ctx, "sources_v2")
+        val s = str(ctx, "sources_v3")
         return if (s.isBlank()) DEFAULT_SOURCES else s.lines().map { it.trim() }.filter { it.isNotEmpty() }
     }
 

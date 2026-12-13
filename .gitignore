@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+windows/build/
+windows/dist/
+windows/Output/
+*.spec
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+.idea/

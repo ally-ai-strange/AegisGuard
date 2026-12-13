@@ -37,9 +37,18 @@ def domains_dir():
     return d
 
 
+_URL_HOST = re.compile(r"https?://([a-z0-9.-]+)", re.I)
+
+
 def _parse(text):
     out = set()
     for line in text.splitlines():
+        if "http://" in line or "https://" in line:          # CSV / URL lists (URLhaus exports)
+            for h in _URL_HOST.findall(line):
+                h = h.lower().strip(".")
+                if "." in h and not _ip_re.match(h):
+                    out.add(h)
+            continue
         line = line.split("#", 1)[0].strip().lower()
         if not line:
             continue

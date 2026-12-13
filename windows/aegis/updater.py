@@ -8,6 +8,7 @@ Each source line may start with a type prefix; without one the type is detected 
 """
 import hashlib
 import io
+import re
 import json
 import os
 import shutil
@@ -90,10 +91,18 @@ def update(sources, log=print, settings=None, defs=None) -> int:
         kind, url = _split(raw)
         if not url or "YOUR_GITHUB_USER" in url:
             continue
+        if "{ABUSE_KEY}" in url:
+            key = (settings or {}).get("abuse_ch_key", "").strip()
+            if not key:
+                log(f"Skipped {url.split('/v2')[0]}: add your free abuse.ch Auth-Key in Settings → Cloud & identity")
+                continue
+            url = url.replace("{ABUSE_KEY}", key)
         try:
             data = open(url, "rb").read() if os.path.isfile(url) else _fetch(url, settings)
         except Exception as e:
-            log(f"Update failed for {url}: {e}")
+            shown = re.sub(r"/exports/[^/]+/", "/exports/<key>/", url)
+            hint = " (check your abuse.ch Auth-Key)" if "abuse.ch" in url and ("401" in str(e) or "403" in str(e)) else ""
+            log(f"Update failed for {shown}: {e}{hint}")
             continue
         try:
             if kind == "clamav" or (kind is None and data[:10] == b"ClamAV-VDB"):
@@ -113,8 +122,10 @@ def update(sources, log=print, settings=None, defs=None) -> int:
                     v = merge_json(json.loads(text))
                     log(f"Updated definitions from {url} (version {v})")
                 else:
-                    hashes = {l.strip().split(":")[0].lower() for l in text.splitlines()
-                              if len(l.strip().split(":")[0]) in (32, 40, 64) and not l.startswith("#")}
+                    hashes = {h.lower() for h in re.findall(r"(?<![0-9a-fA-F])[0-9a-fA-F]{64}(?![0-9a-fA-F])", text)}
+                    if not hashes:   # MD5 / SHA-1 / ClamAV-style lists
+                        hashes = {l.strip().split(":")[0].lower() for l in text.splitlines()
+                                  if len(l.strip().split(":")[0]) in (32, 40) and not l.startswith("#")}
                     if not hashes:
                         raise ValueError("no hashes found")
                     fn = os.path.join(hashdb.feeds_dir(), "feed_" + hashlib.md5(url.encode()).hexdigest()[:8] + ".txt")
@@ -129,7 +140,7 @@ def update(sources, log=print, settings=None, defs=None) -> int:
                     log(f"Hash feed {url}: +{len(allh) - len(old):,} new ({len(allh):,} total)")
             ok += 1
         except Exception as e:
-            log(f"Could not use {url}: {e}")
+            log(f"Could not use {re.sub(r'/exports/[^/]+/', '/exports/<key>/', url)}: {e}")
     if rebuild:
         rebuild_db(log, defs)
     return ok

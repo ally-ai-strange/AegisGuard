@@ -32,8 +32,20 @@ data class Detection(
 
 data class Rule(
     val name: String, val severity: Verdict, val targets: Set<String>,
-    val any: List<String>, val all: List<String>, val minAny: Int
-)
+    val any: List<String>, val all: List<String>, val minAny: Int,
+    val alsoAny: List<String> = emptyList(), val alsoMin: Int = 1,
+    val withAny: List<String> = emptyList(), val withMin: Int = 1
+) {
+    /** Returns the matched indicators, or null if the rule does not match. */
+    fun match(text: String): List<String>? {
+        if (!all.all { text.contains(it) }) return null
+        val hits = any.filter { text.contains(it) }.toMutableList()
+        if (hits.size < minAny) return null
+        if (alsoAny.isNotEmpty()) { val h = alsoAny.filter { text.contains(it) }; if (h.size < alsoMin) return null; hits += h }
+        if (withAny.isNotEmpty()) { val h = withAny.filter { text.contains(it) }; if (h.size < withMin) return null; hits += h }
+        return hits
+    }
+}
 
 /** Threat definitions: bundled asset + downloaded updates. */
 object Definitions {
@@ -75,10 +87,12 @@ object Definitions {
             j.optJSONArray("rules")?.let { a ->
                 for (i in 0 until a.length()) {
                     val r = a.getJSONObject(i)
-                    fun list(k: String) = r.optJSONArray(k)?.let { arr -> (0 until arr.length()).map { arr.getString(it) } } ?: emptyList()
+                    fun list(k: String) = r.optJSONArray(k)?.let { arr -> (0 until arr.length()).map { dec(arr.getString(it)) } } ?: emptyList()
                     val sev = if (r.optString("severity") == "malicious") Verdict.MALICIOUS else Verdict.SUSPICIOUS
+                    if (r.optBoolean("root_only")) continue   // drive-root rules only apply on Windows
                     rls[r.getString("name")] = Rule(r.getString("name"), sev, list("targets").toSet(),
-                        list("any"), list("all"), r.optInt("min_any", 1))
+                        list("any"), list("all"), r.optInt("min_any", 1),
+                        list("also_any"), r.optInt("also_any_min", 1), list("with_any"), r.optInt("with_any_min", 1))
                 }
             }
         }
@@ -90,6 +104,9 @@ object Definitions {
         }
         version = ver; sha256 = sha; patterns = pats.toList(); rules = rls.values.toList(); packages = pk; certs = ct
     }
+
+    /** Rule keywords may be hex-encoded as "h:<hex>". */
+    private fun dec(x: String): String = if (x.startsWith("h:")) runCatching { String(hexToBytes(x.substring(2)), Charsets.UTF_8) }.getOrDefault(x) else x
 
     private fun hexToBytes(s: String) = ByteArray(s.length / 2) { s.substring(it * 2, it * 2 + 2).toInt(16).toByte() }
 }
@@ -178,9 +195,8 @@ class FileScanner(private val ctx: Context, private val cancel: AtomicBoolean = 
         for (r in Definitions.rules) {
             if ("*" !in r.targets && ".$ext" !in r.targets) continue
             val text = textCache ?: String(head, Charsets.ISO_8859_1).lowercase().also { textCache = it }
-            if (!r.all.all { text.contains(it) }) continue
-            val hits = r.any.filter { text.contains(it) }
-            if (hits.size >= r.minAny) {
+            val hits = r.match(text)
+            if (hits != null) {
                 val d = det(f, r.severity, r.name, "rule", if (r.severity == Verdict.MALICIOUS) 100 else 60, hits.take(5), digest)
                 if (r.severity == Verdict.MALICIOUS) return d
                 if (best == null) best = d
@@ -256,9 +272,8 @@ class FileScanner(private val ctx: Context, private val cancel: AtomicBoolean = 
         val text = String(data, 0, minOf(data.size, maxContent), Charsets.ISO_8859_1).lowercase()
         for (r in Definitions.rules) {
             if ("*" !in r.targets && ".$ext" !in r.targets) continue
-            if (!r.all.all { text.contains(it) }) continue
-            val hits = r.any.filter { text.contains(it) }
-            if (hits.size >= r.minAny) return det(outer, r.severity, r.name, "rule", 80, hits.take(4) + where, digest)
+            val hits = r.match(text) ?: continue
+            return det(outer, r.severity, r.name, "rule", 80, hits.take(4) + where, digest)
         }
         if (depth < 2 && data.size > 4 && data[0] == 'P'.code.toByte() && data[1] == 'K'.code.toByte()) {
             runCatching {

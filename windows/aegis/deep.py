@@ -164,12 +164,13 @@ def analyze_macros(vba: str):
         reasons.append("uses: " + ", ".join(bad[:6]))
     if len(sc) >= 2:
         return "malicious", "Macro.ShellcodeLoader", 100, reasons + ["loads shellcode into memory (" + ", ".join(sc) + ")"]
-    if auto and len(bad) >= 2:
+    net = [b for b in bad if b in ("urldownloadtofile", "msxml2.xmlhttp", "winhttp.winhttprequest", "adodb.stream", "powershell",
+                                   "certutil", "bitsadmin", "mshta")]
+    run = [b for b in bad if b in ("shell(", "wscript.shell", "shell.application", "shellexecute", "cmd.exe", "cmd /c", "regsvr32", "rundll32")]
+    if auto and net and run:
         return "malicious", "Macro.Downloader", 90, reasons
-    if auto and bad:
+    if auto and len(bad) >= 3 and (net or run):
         return "suspicious", "Macro.Suspicious", 60, reasons
-    if len(bad) >= 3:
-        return "suspicious", "Macro.Suspicious", 55, reasons
     return None
 
 

@@ -213,13 +213,15 @@ class Tools(private val a: Activity) {
         withPin {
             val vt = field("VirusTotal API key (free)", value = Store.str(a, "vt_key"))
             val hibp = field("Have I Been Pwned API key (optional)", value = Store.str(a, "hibp_key"))
+            val abuse = field("abuse.ch Auth-Key (free, auth.abuse.ch)", value = Store.str(a, "abuse_key"))
             val pin = field("New PIN (blank = keep, 0000 = remove)", true).apply { inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD }
             val src = EditText(a).apply { setText(Store.sources(a).joinToString("\n")); textSize = 11f; minLines = 4 }
             val lbl = TextView(a).apply { text = "Update sources (one per line):"; setPadding(0, dp(10), 0, 0) }
-            AlertDialog.Builder(a).setTitle("Settings").setView(ScrollView(a).apply { addView(column(vt, hibp, pin, lbl, src)) })
+            AlertDialog.Builder(a).setTitle("Settings").setView(ScrollView(a).apply { addView(column(vt, hibp, abuse, pin, lbl, src)) })
                 .setPositiveButton("Save") { _, _ ->
                     Store.setStr(a, "vt_key", vt.text.toString().trim()); Store.setStr(a, "hibp_key", hibp.text.toString().trim())
-                    Store.setStr(a, "sources_v2", src.text.toString())
+                    Store.setStr(a, "abuse_key", abuse.text.toString().trim())
+                    Store.setStr(a, "sources_v3", src.text.toString())
                     val p = pin.text.toString()
                     if (p == "0000") Store.setPin(a, "") else if (p.isNotEmpty()) Store.setPin(a, p)
                     info("Settings", "Saved.")
